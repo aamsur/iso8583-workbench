@@ -10,14 +10,25 @@ digits, plus an optional message length header. The unit tests compare messages 
 
 ## Install
 
-Releases ship as a `.deb` for Ubuntu 22.04 and newer. Download it from the [Releases](../../releases) page, then:
+Download the installer for your system from the [Releases](../../releases) page.
 
-```sh
-sudo apt install ./iso8583-workbench_<version>_amd64.deb
-```
+| System | File | How to install |
+| ------ | ---- | -------------- |
+| Ubuntu, Debian | `iso8583-workbench_<version>_amd64.deb` | `sudo apt install ./iso8583-workbench_<version>_amd64.deb` |
+| Fedora, openSUSE and other RPM distributions | `iso8583-workbench-<version>-1.x86_64.rpm` | `sudo dnf install ./iso8583-workbench-<version>-1.x86_64.rpm` |
+| Any other Linux | `iso8583-workbench_<version>_amd64.AppImage` | `chmod +x` the file, then run it |
+| Windows 10 and 11 | `iso8583-workbench_<version>_windows-x64-setup.exe` | Run the installer |
+| macOS (Intel and Apple Silicon) | `iso8583-workbench_<version>_macos-universal.dmg` | Open it and drag the app to Applications |
 
-Start **ISO8583 Workbench** from the application menu or run `iso8583-workbench`. Installing a newer package over an older one keeps
-your saved requests and rules.
+Linux packages are built on Ubuntu 22.04 and need a distribution of that age or newer (glibc 2.35, WebKitGTK 4.1).
+
+The Windows and macOS builds are not signed with a paid certificate, so the system warns the first time:
+
+- **Windows:** SmartScreen shows "Windows protected your PC". Choose **More info**, then **Run anyway**.
+- **macOS:** the app "cannot be opened because the developer cannot be verified". Right-click the app in Applications, choose
+  **Open**, then **Open** again. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine "/Applications/ISO8583 Workbench.app"`.
+
+Installing a newer version over an older one keeps your saved requests and rules.
 
 ## Features
 
@@ -128,13 +139,14 @@ your saved requests and rules.
 ## Limitations
 
 - ASCII only: no EBCDIC, no MAC calculation, no binary bitmaps.
-- Linux `.deb` only; no Windows or macOS builds yet.
+- Windows and macOS builds are unsigned (see [Install](#install)). Linux builds are x86_64 only.
 - The built-in response-code descriptions may differ from your host's. Change them in Help > Field names and rules.
 - Requests are stored in the app's own storage (the webview's local storage); nothing is written elsewhere.
 
 ## Build from source
 
-Needs Rust and the usual Tauri 2 Linux libraries (`webkit2gtk-4.1`, GTK 3).
+Needs Rust. On Linux, also the usual Tauri 2 libraries (`webkit2gtk-4.1`, GTK 3); Windows needs WebView2, which Windows 10 and 11
+already include.
 
 ```sh
 cargo run                # development
@@ -144,10 +156,11 @@ cargo test               # codec tests
 
 ## Releasing
 
-Publishing a GitHub Release (tag like `v1.2.0`) runs `.github/workflows/release.yml`: it runs the tests, builds the release binary,
-packages it with `cargo-deb` and attaches the `.deb` to the release. The tag becomes the package version and the version shown in
-Help > About. The workflow can also be started by hand (Actions > Release > Run workflow); that only produces the `.deb` as a
-workflow artifact.
+Publishing a GitHub Release (tag like `v1.2.0`) runs `.github/workflows/release.yml`: it runs the tests on Linux, Windows and macOS,
+builds the `.deb` with `cargo-deb` and the other installers with the Tauri bundler (`cargo tauri build`), and attaches them all to
+the release. The tag becomes the package version and the version shown in
+Help > About. The workflow can also be started by hand (Actions > Release > Run workflow); that only produces the installers as
+workflow artifacts.
 
 ## License
 
