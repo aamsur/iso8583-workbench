@@ -1,0 +1,51 @@
+[package]
+name = "iso8583-workbench"
+description = "Desktop workbench for composing, sending and decoding ISO 8583 messages"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+rust-version = "1.85"
+
+[[bin]]
+name = "iso8583-workbench"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[features]
+# Production build: serve the embedded UI through Tauri's custom protocol.
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[package.metadata.deb]
+name = "iso8583-workbench"
+maintainer = "Aam Surganda <surganda@gmail.com>"
+copyright = "2026, The ISO8583 Workbench Authors"
+section = "devel"
+priority = "optional"
+depends = "$auto"
+extended-description = """\
+ISO8583 Workbench is a desktop tool to compose, send and decode ISO 8583 (1987) \
+messages over TCP. It builds the bitmap and length prefixes for you, shows the \
+exact bytes on the wire, keeps one connection open with an optional sign-on, \
+and explains the response code and the timing of every step."""
+assets = [
+    ["target/release/iso8583-workbench", "usr/bin/", "755"],
+    ["packaging/linux/iso8583-workbench.desktop", "usr/share/applications/", "644"],
+    ["icons/icon.png", "usr/share/icons/hicolor/256x256/apps/iso8583-workbench.png", "644"],
+    ["README.md", "usr/share/doc/iso8583-workbench/", "644"],
+    ["LICENSE-MIT", "usr/share/doc/iso8583-workbench/", "644"],
+    ["LICENSE-APACHE", "usr/share/doc/iso8583-workbench/", "644"],
+]

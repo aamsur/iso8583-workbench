@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ISO8583 Workbench
+GenericName=ISO 8583 Message Tool
+Comment=Compose, send and decode ISO 8583 messages over TCP
+Exec=iso8583-workbench
+Icon=iso8583-workbench
+Terminal=false
+Categories=Development;Network;
+Keywords=iso8583;iso;8583;banking;payment;switch;tcp;
+StartupNotify=true
+StartupWMClass=iso8583-workbench
