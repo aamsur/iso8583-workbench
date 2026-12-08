@@ -1,8 +1,9 @@
 name: Release
 
-# Builds the installers and attaches them to the published GitHub Release:
-#   deb     .deb for Debian/Ubuntu (cargo-deb)
-#   bundle  Windows setup .exe, macOS .dmg (Intel + Apple Silicon), Linux .rpm and .AppImage (Tauri bundler)
+# Builds the installers and attaches them to the published GitHub Release. One job per system:
+#   windows  setup .exe, plus -full.exe with the WebView2 runtime inside (Tauri bundler)
+#   macos    .dmg for Intel and Apple Silicon (Tauri bundler)
+#   linux    .rpm and .AppImage (Tauri bundler) and .deb (cargo-deb, from the same binary)
 # Linux packages are built on the oldest supported Ubuntu (22.04), so they run on 22.04 and newer
 # and on other distributions of the same age or newer.
 on:
@@ -14,64 +15,7 @@ permissions:
   contents: write
 
 jobs:
-  deb:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
-            libjavascriptcoregtk-4.1-dev librsvg2-dev
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-deb
-
-      - name: Test
-        run: cargo test --locked
-
-      - name: Build release binary
-        run: |
-          # Embed the release tag (v0.1.2 -> 0.1.2) so Help > About matches the
-          # published release, even when Cargo.toml was not bumped. Manual runs
-          # keep the Cargo.toml version.
-          if [ "${{ github.event_name }}" = "release" ]; then
-            export ISO8583_WORKBENCH_VERSION="${GITHUB_REF_NAME#v}"
-            echo "Embedding version $ISO8583_WORKBENCH_VERSION"
-          fi
-          cargo build --release --locked --features custom-protocol
-
-      - name: Build .deb
-        run: |
-          VERSION="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
-          if [ "${{ github.event_name }}" = "release" ]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-          fi
-          cargo deb --no-build --deb-version "$VERSION"
-          ls -l target/debian/
-          dpkg-deb --info target/debian/*.deb
-          dpkg-deb --contents target/debian/*.deb
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iso8583-workbench-deb
-          path: target/debian/*.deb
-
-      - name: Attach to release
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${GITHUB_REF_NAME}" target/debian/*.deb --clobber
-
-  bundle:
+  build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -119,6 +63,11 @@ jobs:
         with:
           tool: tauri-cli
 
+      - uses: taiki-e/install-action@v2
+        if: runner.os == 'Linux'
+        with:
+          tool: cargo-deb
+
       - name: Test
         run: cargo test --locked
 
@@ -138,7 +87,7 @@ jobs:
           # Shown in Help > About.
           ISO8583_WORKBENCH_VERSION: ${{ env.VERSION }}
         run: |
-          # Bundling is off in tauri.conf.json (the .deb comes from cargo-deb); turn it on here.
+          # Bundling is off in tauri.conf.json; turn it on here.
           # signingIdentity "-" ad-hoc signs the macOS app, which Apple Silicon needs to open it at all.
           CONF="{\"version\":\"$VERSION\",\"bundle\":{\"active\":true,\"macOS\":{\"signingIdentity\":\"-\"}}}"
           cargo tauri build --features custom-protocol --bundles ${{ matrix.bundles }} ${{ matrix.args }} --config "$CONF"
@@ -159,6 +108,34 @@ jobs:
           done
           ls -l dist
           [ -n "$(ls dist)" ] || { echo "::error::no installer was produced"; exit 1; }
+
+      # The .deb comes from cargo-deb (package metadata in Cargo.toml), not the Tauri bundler, so it
+      # stays the same package that earlier releases shipped and upgrades in place. It packages the
+      # binary that the Tauri build above already compiled.
+      - name: Build .deb
+        if: runner.os == 'Linux'
+        run: |
+          cargo deb --no-build --deb-version "$VERSION"
+          dpkg-deb --info target/debian/*.deb
+          dpkg-deb --contents target/debian/*.deb
+          cp target/debian/*.deb dist/
+          ls -l dist
+
+      # A second Windows installer with the WebView2 runtime inside (about 130 MB larger), for PCs
+      # without internet access during installation. The regular one downloads WebView2 when missing.
+      # The app is already compiled, so this only repeats the bundling.
+      - name: Build Windows offline installer
+        if: runner.os == 'Windows'
+        env:
+          ISO8583_WORKBENCH_VERSION: ${{ env.VERSION }}
+        run: |
+          rm -rf target/release/bundle/nsis
+          CONF="{\"version\":\"$VERSION\",\"bundle\":{\"active\":true,\"windows\":{\"webviewInstallMode\":{\"type\":\"offlineInstaller\",\"silent\":true}}}}"
+          cargo tauri build --features custom-protocol --bundles nsis --config "$CONF"
+          f="$(find target/release/bundle/nsis -type f -name '*-setup.exe' | head -1)"
+          [ -n "$f" ] || { echo "::error::no offline installer was produced"; exit 1; }
+          cp "$f" "dist/iso8583-workbench_${VERSION}_windows-x64-setup-full.exe"
+          ls -l dist
 
       - uses: actions/upload-artifact@v4
         with:

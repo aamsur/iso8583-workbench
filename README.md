@@ -18,7 +18,11 @@ Download the installer for your system from the [Releases](../../releases) page.
 | Fedora, openSUSE and other RPM distributions | `iso8583-workbench-<version>-1.x86_64.rpm` | `sudo dnf install ./iso8583-workbench-<version>-1.x86_64.rpm` |
 | Any other Linux | `iso8583-workbench_<version>_amd64.AppImage` | `chmod +x` the file, then run it |
 | Windows 10 and 11 | `iso8583-workbench_<version>_windows-x64-setup.exe` | Run the installer |
+| Windows, no internet during install | `iso8583-workbench_<version>_windows-x64-setup-full.exe` | Run the installer. About 130 MB larger: it includes the WebView2 runtime |
 | macOS (Intel and Apple Silicon) | `iso8583-workbench_<version>_macos-universal.dmg` | Open it and drag the app to Applications |
+
+The regular Windows installer downloads the WebView2 runtime (the engine that draws the app) if the PC does not have it yet;
+Windows 11 and up-to-date Windows 10 already do. Use the `-full.exe` installer on PCs without internet access.
 
 Linux packages are built on Ubuntu 22.04 and need a distribution of that age or newer (glibc 2.35, WebKitGTK 4.1).
 
